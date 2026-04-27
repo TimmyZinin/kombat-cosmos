@@ -26,6 +26,7 @@
 </head>
 <body>
 <div id="wrap"><canvas id="g" width="640" height="360"></canvas></div>
+<audio id="bgm" src="music.mp3" loop preload="auto"></audio>
 <div id="foot">timzinin.com</div>
 <script>
 'use strict';
@@ -46,14 +47,29 @@ let audioCtx = null;
 let musicStarted = false;
 
 // ─── AUDIO ─────────────────────────────────────────────────────────
+const bgm = document.getElementById('bgm');
+bgm.volume = 0.2;
+let bgmStarted = false;
+function startBGM() {
+  if (bgmStarted) return;
+  const p = bgm.play();
+  if (p && p.then) p.then(() => { bgmStarted = true; }).catch(() => {});
+  else bgmStarted = true;
+}
+
 function initAudio() {
-  if (audioCtx) return;
+  if (audioCtx) {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    startBGM();
+    return;
+  }
   try {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     musicStarted = true;
     musicNextTime = audioCtx.currentTime + 0.05;
   } catch(e) {}
+  startBGM();
 }
 
 function tone(freq, dur, type='square', vol=0.1, t=null) {
@@ -178,6 +194,10 @@ let musicTempo = 0.13;
 let musicEnabled = true;
 
 function tickMusic() {
+  // Procedural chiptune disabled — using MP3 BGM at 20% volume.
+  // Keep this function as a no-op so existing call sites stay valid.
+  return;
+  // eslint-disable-next-line no-unreachable
   if (!audioCtx || !musicStarted || !musicEnabled) return;
   const now = audioCtx.currentTime;
   while (musicNextTime < now + 0.15) {
@@ -1690,8 +1710,13 @@ window.addEventListener('touchstart', e => {
   else if (state === 'credits') { sfxSelect(); state = 'intro'; }
 }, {passive: true});
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && audioCtx) audioCtx.suspend();
-  else if (audioCtx) audioCtx.resume();
+  if (document.hidden) {
+    if (audioCtx) audioCtx.suspend();
+    if (bgmStarted) bgm.pause();
+  } else {
+    if (audioCtx) audioCtx.resume();
+    if (bgmStarted) bgm.play().catch(() => {});
+  }
 });
 
 loop();
